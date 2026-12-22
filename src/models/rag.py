@@ -165,11 +165,41 @@ class WikiRAGIndex:
         return [self.chunks[idx] for idx in indices[0] if 0 <= idx < len(self.chunks)]
 
 
-def build_local_prompt(context, main_q, option):
-    return f"Context: {context}\nQuestion: {main_q}\nCandidate Option: {option}"
+def build_local_prompt(context, main_q):
+    """Scoring prefix; the candidate option's tokens are appended after it."""
+    return f"Context: {context}\nQuestion: {main_q}\nCandidate Option:"
+
+
+def build_scoring_inputs(prefix_ids, option_ids, max_length):
+    """Token ids plus LM labels that score only the option tokens.
+
+    The prefix (retrieved context + question) is cut from the LEFT so the option,
+    which sits at the end, always survives truncation; prefix labels are -100 so
+    the loss is the option's mean NLL given the context. Returns None when the
+    option has no tokens.
+    """
+    if max_length < 2:
+        raise ValueError(f"max_length must be >= 2, got {max_length}")
+    option_ids = list(option_ids)[:max_length - 1]
+    if not option_ids:
+        return None
+    keep = max_length - len(option_ids)
+    prefix_ids = list(prefix_ids)[-keep:]
+    return prefix_ids + option_ids, [-100] * len(prefix_ids) + option_ids
+
+
+def fill_missing_scores(scores):
+    """Replace NaN option scores with the row's worst score (0 if all are NaN)."""
+    scores = np.asarray(scores, dtype=np.float64)
+    missing = np.isnan(scores)
+    if missing.all():
+        return np.zeros_like(scores)
+    scores[missing] = np.nanmin(scores)
+    return scores
 
 
 def train_qwen_rag(train, test, options, model_name, model_config, rag_config, device):
+    max_length = model_config.get('max_length', 512)
     max_articles = rag_config.get('max_articles', 50000)
     chunk_size = rag_config.get('chunk_size', 200)
     chunk_overlap = rag_config.get('chunk_overlap', 40)
@@ -214,7 +244,7 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
     q_tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
     q_model = None
 
-    if has_peft and torch.cuda.is_available():
+    if model_config.get('use_qlora', True) and has_peft and torch.cuda.is_available():
         try:
             import bitsandbytes  # noqa: F401 -- probe only; ImportError triggers the fp16 fallback below
             bnb_config = BitsAndBytesConfig(
@@ -225,9 +255,13 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
                 model_name, quantization_config=bnb_config,
                 trust_remote_code=True, device_map="auto"
             )
+            # The adapters are freshly initialised (LoRA B = 0) and not trained here,
+            # so scores equal the 4-bit base model's.
             peft_config = LoraConfig(
-                r=8, lora_alpha=16, target_modules=["q_proj", "v_proj", "k_proj", "o_proj"],
-                lora_dropout=0.05, bias="none", task_type=TaskType.CAUSAL_LM
+                r=model_config.get('lora_r', 8), lora_alpha=model_config.get('lora_alpha', 16),
+                target_modules=["q_proj", "v_proj", "k_proj", "o_proj"],
+                lora_dropout=model_config.get('lora_dropout', 0.05), bias="none",
+                task_type=TaskType.CAUSAL_LM
             )
             q_model = get_peft_model(base_q_model, peft_config)
             print("Loaded QLoRA 4-Bit NF4 Quantized Qwen2.5-7B-Instruct with LoRA Adapters!")
@@ -237,8 +271,9 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
             q_model = None
 
     if q_model is None:
+        dtype = torch.float16 if torch.device(device).type == 'cuda' else torch.float32
         q_model = AutoModelForCausalLM.from_pretrained(
-            model_name, trust_remote_code=True, torch_dtype=torch.float16
+            model_name, trust_remote_code=True, torch_dtype=dtype
         ).to(device)
         print("Loaded Local Qwen2.5-7B-Instruct for Generative RAG Scoring!")
 
@@ -247,23 +282,31 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
     n_test = len(test)
     test_rag_matrix = np.zeros((n_test, 5))
 
-    for i, row in test.iterrows():
+    model_device = next(q_model.parameters()).device
+
+    for row_idx, (_, row) in enumerate(test.iterrows()):
+        prompt = str(row['prompt'])
         option_texts = [str(row[opt]) for opt in options]
-        context = retrieve_context(str(row['prompt']), option_texts, top_k=top_k)
+        context = retrieve_context(prompt, option_texts, top_k=top_k)
+        prefix_ids = q_tokenizer(build_local_prompt(context, prompt), add_special_tokens=False)['input_ids']
 
         scores = []
-        for opt_idx, opt in enumerate(options):
-            formatted_text = build_local_prompt(context, str(row['prompt']), str(row[opt]))
-            inputs = q_tokenizer(formatted_text, return_tensors='pt', truncation=True, max_length=512).to(device)
-
+        for opt_text in option_texts:
+            option_ids = q_tokenizer(" " + opt_text, add_special_tokens=False)['input_ids']
+            built = build_scoring_inputs(prefix_ids, option_ids, max_length)
+            if built is None:
+                scores.append(np.nan)
+                continue
+            ids, labels = built
             with torch.no_grad():
-                outputs = q_model(**inputs, labels=inputs['input_ids'])
-                scores.append(-outputs.loss.item())
+                outputs = q_model(input_ids=torch.tensor([ids], device=model_device),
+                                  labels=torch.tensor([labels], device=model_device))
+            scores.append(-outputs.loss.item())
 
-        test_rag_matrix[i] = np.array(scores)
+        test_rag_matrix[row_idx] = fill_missing_scores(scores)
 
-        if (i + 1) % 50 == 0:
-            print(f"  RAG scored {i+1}/{n_test} questions...")
+        if (row_idx + 1) % 50 == 0:
+            print(f"  RAG scored {row_idx + 1}/{n_test} questions...")
 
     print("QLoRA 7B Wikipedia RAG Scoring Complete!")
 
