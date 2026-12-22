@@ -52,21 +52,22 @@ def clean_data(df, is_train=True):
     df['prompt'] = df['prompt'].apply(lambda x: clean_text_artifact(x, is_option=False))
 
     for opt in ['A', 'B', 'C', 'D', 'E']:
-        df[opt] = df[opt].apply(lambda x: clean_text_artifact(x, is_option=True, opt_letter=opt))
+        df[opt] = df[opt].apply(clean_text_artifact, is_option=True, opt_letter=opt)
 
     if is_train:
         initial_len = len(df)
         df = df[df['prompt'].str.len() > 0]
         df = df[df['answer'].isin(['A', 'B', 'C', 'D', 'E'])]
         df = df.drop_duplicates(subset=['prompt', 'A', 'B', 'C', 'D', 'E'])
-        print(f"Data Cleaning: Removed {initial_len - len(df)} duplicate/invalid rows. Clean unique train size: {len(df)}")
+        print(f"Data Cleaning: Removed {initial_len - len(df)} duplicate/invalid rows. "
+              f"Clean unique train size: {len(df)}")
 
     return df.reset_index(drop=True)
 
 
 def preprocess_text(df, options):
     rows = []
-    for index, row in df.iterrows():
+    for _, row in df.iterrows():
         for option in options:
             rows.append({'text': f"{row['prompt']} {row[option]}"})
     return pd.DataFrame(rows)
@@ -92,7 +93,7 @@ def create_tfidf_features(df_1, df_2, raw_data, df_3, options,
                                tfidf_char.transform(df_3['text'])]).toarray()
 
     Y_tfidf_train = []
-    for index, row in raw_data.iterrows():
+    for _, row in raw_data.iterrows():
         for option in options:
             if row['answer'] == option:
                 Y_tfidf_train.append(1.0)

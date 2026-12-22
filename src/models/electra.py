@@ -34,7 +34,8 @@ class CustomDataset2(Dataset):
         if self.is_test:
             return torch.stack(input_ids), torch.stack(attention_masks)
 
-        return torch.stack(input_ids), torch.stack(attention_masks), torch.tensor(self.options.index(row['answer']), dtype=torch.long)
+        label = torch.tensor(self.options.index(row['answer']), dtype=torch.long)
+        return torch.stack(input_ids), torch.stack(attention_masks), label
 
 
 class ELECTRAMCQModel(nn.Module):
@@ -46,9 +47,9 @@ class ELECTRAMCQModel(nn.Module):
         self.classifier = nn.Linear(self.config.hidden_size, 1)
 
     def forward(self, input_ids, attention_mask):
-        b, n, l = input_ids.size()
-        flat_ids = input_ids.view(b * n, l)
-        flat_mask = attention_mask.view(b * n, l)
+        b, n, seq_len = input_ids.size()
+        flat_ids = input_ids.view(b * n, seq_len)
+        flat_mask = attention_mask.view(b * n, seq_len)
 
         outputs = self.electra(input_ids=flat_ids, attention_mask=flat_mask)
 
@@ -134,7 +135,7 @@ def train_electra(train, test, options, model_name, config, device, n_folds=5):
         best_map2 = 0.0
         best_state2 = None
 
-        for epoch in range(epochs):
+        for _ in range(epochs):
             model_2.train()
             opt2.zero_grad()
 

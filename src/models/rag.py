@@ -17,7 +17,7 @@ def find_wiki_files():
     for root_dir in search_roots:
         if not os.path.exists(root_dir):
             continue
-        for root, dirs, files in os.walk(root_dir):
+        for root, _dirs, files in os.walk(root_dir):
             for f in files:
                 fp = os.path.join(root, f)
                 if f.endswith('.parquet'):

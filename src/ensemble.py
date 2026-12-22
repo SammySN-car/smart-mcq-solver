@@ -11,7 +11,7 @@ def ensemble_predictions(test_tfidf_matrix, test_electra_matrix, test_minilm_mat
     if len(weights) != len(matrices):
         raise ValueError(f"ensemble.weights needs {len(matrices)} values, got {len(weights)}")
 
-    test_combined = sum(w * normalize_matrix(m) for w, m in zip(weights, matrices))
+    test_combined = sum(w * normalize_matrix(m) for w, m in zip(weights, matrices, strict=True))
 
     top3_indices = np.argsort(-test_combined, axis=1, kind="stable")[:, :3]
     test_predictions = [" ".join([options[idx] for idx in row]) for row in top3_indices]

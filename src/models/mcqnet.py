@@ -89,7 +89,7 @@ def train_mcqnet(train, test, options, config, device, data_dir, n_folds=5):
         best_map3 = 0.0
         best_state = None
 
-        for epoch in range(epochs):
+        for _ in range(epochs):
             model_1.train()
             for batch_X, batch_y in train_loader:
                 batch_X, batch_y = batch_X.to(device), batch_y.to(device)

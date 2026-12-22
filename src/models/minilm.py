@@ -34,7 +34,8 @@ class CustomDataset3(Dataset):
         if self.is_test:
             return torch.stack(input_ids), torch.stack(attention_masks)
 
-        return torch.stack(input_ids), torch.stack(attention_masks), torch.tensor(self.options.index(row['answer']), dtype=torch.long)
+        label = torch.tensor(self.options.index(row['answer']), dtype=torch.long)
+        return torch.stack(input_ids), torch.stack(attention_masks), label
 
 
 class MiniLMModel(nn.Module):
@@ -44,9 +45,9 @@ class MiniLMModel(nn.Module):
         self.classifier = nn.Linear(self.encoder.config.hidden_size, 1)
 
     def forward(self, input_ids, attention_mask):
-        b, n, l = input_ids.size()
-        flat_ids = input_ids.view(b * n, l)
-        flat_mask = attention_mask.view(b * n, l)
+        b, n, seq_len = input_ids.size()
+        flat_ids = input_ids.view(b * n, seq_len)
+        flat_mask = attention_mask.view(b * n, seq_len)
 
         outputs = self.encoder(input_ids=flat_ids, attention_mask=flat_mask)
         cls_out = outputs.last_hidden_state[:, 0, :]
@@ -91,7 +92,7 @@ def train_minilm(train, test, options, model_name, config, device, n_folds=3):
         best_map3 = 0.0
         best_state3 = None
 
-        for epoch in range(epochs):
+        for _ in range(epochs):
             model_3.train()
             for batch in train_loader:
                 input_ids, attention_mask, labels = batch
