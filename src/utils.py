@@ -1,4 +1,5 @@
 ﻿import gc
+import os
 import random
 
 import numpy as np
@@ -10,6 +11,17 @@ def load_config(config_path: str = "config.yaml"):
     # utf-8-sig: config.yaml carries a BOM, which the Windows default codec turns into garbage.
     with open(config_path, 'r', encoding='utf-8-sig') as f:
         return yaml.safe_load(f)
+
+
+def resolve_paths(config, data_dir=None, output_dir=None):
+    """CLI flags win; otherwise use config ``paths`` / ``data`` (then the defaults)."""
+    paths = config.get('paths') or {}
+    data_cfg = config.get('data') or {}
+    data_dir = data_dir or paths.get('data_dir') or './data'
+    output_dir = output_dir or paths.get('output_dir') or './output'
+    train_path = os.path.join(data_dir, data_cfg.get('train_file') or 'train.csv')
+    test_path = os.path.join(data_dir, data_cfg.get('test_file') or 'test.csv')
+    return data_dir, output_dir, train_path, test_path
 
 
 def set_seed(seed=42):
