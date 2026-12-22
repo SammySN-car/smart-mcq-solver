@@ -4,6 +4,7 @@ import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 from sklearn.model_selection import StratifiedKFold
 from transformers import get_linear_schedule_with_warmup
+from src.data import preprocess_text, create_tfidf_features
 from src.utils import set_seed, mapk, clear_vram
 
 
@@ -42,8 +43,6 @@ class MCQNet(nn.Module):
 
 
 def train_mcqnet(train, test, options, config, device, data_dir, n_folds=5):
-    from src.data import preprocess_text, create_tfidf_features
-
     seed = config.get('seed', 42)
     batch_size = config.get('batch_size', 256)
     epochs = config.get('epochs', 40)
@@ -90,10 +89,8 @@ def train_mcqnet(train, test, options, config, device, data_dir, n_folds=5):
         best_map3 = 0.0
         best_state = None
 
-        for epoch in range(epochs):
+        for _ in range(epochs):
             model_1.train()
-            train_loss = 0.0
-
             for batch_X, batch_y in train_loader:
                 batch_X, batch_y = batch_X.to(device), batch_y.to(device)
 
@@ -103,8 +100,6 @@ def train_mcqnet(train, test, options, config, device, data_dir, n_folds=5):
                 loss.backward()
                 opt1.step()
                 scheduler_1.step()
-
-                train_loss += loss.item()
 
             model_1.eval()
             val_preds_flat = []
@@ -149,7 +144,7 @@ def train_mcqnet(train, test, options, config, device, data_dir, n_folds=5):
 
         print(f"Model 1 (TF-IDF MCQNet) Fold {fold+1}/{n_folds} Best MAP@3: {best_map3:.4f}")
 
-        clear_vram(['model_1', 'opt1', 'scheduler_1', 'train_dataset', 'val_dataset', 'test_dataset'])
+        clear_vram()
 
     return train_tfidf_oof, test_tfidf_matrix
 

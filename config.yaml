@@ -75,6 +75,6 @@ rag:
   svd_dim: 256
   top_k: 3
 
-# Ensemble weights (equal)
+# Ensemble weights, in model order: [model_1 MCQNet, model_2 ELECTRA, model_3 MiniLM, model_4 RAG]
 ensemble:
   weights: [0.25, 0.25, 0.25, 0.25]

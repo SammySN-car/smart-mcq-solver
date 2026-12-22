@@ -1,21 +1,27 @@
-﻿import os
-import sys
-import re
-import gc
+﻿import gc
+import os
 import random
-import logging
 
 import numpy as np
-import pandas as pd
 import torch
 import yaml
 
-logger = logging.getLogger(__name__)
-
 
 def load_config(config_path: str = "config.yaml"):
-    with open(config_path, 'r') as f:
+    # utf-8-sig: config.yaml carries a BOM, which the Windows default codec turns into garbage.
+    with open(config_path, 'r', encoding='utf-8-sig') as f:
         return yaml.safe_load(f)
+
+
+def resolve_paths(config, data_dir=None, output_dir=None):
+    """CLI flags win; otherwise use config ``paths`` / ``data`` (then the defaults)."""
+    paths = config.get('paths') or {}
+    data_cfg = config.get('data') or {}
+    data_dir = data_dir or paths.get('data_dir') or './data'
+    output_dir = output_dir or paths.get('output_dir') or './output'
+    train_path = os.path.join(data_dir, data_cfg.get('train_file') or 'train.csv')
+    test_path = os.path.join(data_dir, data_cfg.get('test_file') or 'test.csv')
+    return data_dir, output_dir, train_path, test_path
 
 
 def set_seed(seed=42):
@@ -31,11 +37,7 @@ def get_device():
     return torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 
-def clear_vram(var_names=None):
-    if var_names:
-        for var_name in var_names:
-            if var_name in globals():
-                del globals()[var_name]
+def clear_vram():
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()

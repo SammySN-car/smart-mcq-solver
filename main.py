@@ -1,11 +1,7 @@
 ﻿import os
 import argparse
-import yaml
-import numpy as np
-import pandas as pd
-import torch
 
-from src.utils import load_config, set_seed, get_device
+from src.utils import load_config, set_seed, get_device, resolve_paths
 from src.data import load_data, clean_data
 from src.models.mcqnet import train_mcqnet
 from src.models.electra import train_electra
@@ -17,13 +13,14 @@ from src.ensemble import ensemble_predictions, create_submission
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--config', type=str, default='config.yaml')
-    parser.add_argument('--data_dir', type=str, default='./data')
-    parser.add_argument('--output_dir', type=str, default='./output')
+    parser.add_argument('--data_dir', type=str, default=None,
+                        help="default: paths.data_dir from the config")
+    parser.add_argument('--output_dir', type=str, default=None,
+                        help="default: paths.output_dir from the config")
     args = parser.parse_args()
 
     config = load_config(args.config)
-    data_dir = args.data_dir
-    output_dir = args.output_dir
+    data_dir, output_dir, train_path, test_path = resolve_paths(config, args.data_dir, args.output_dir)
 
     os.makedirs(output_dir, exist_ok=True)
 
@@ -34,8 +31,8 @@ def main():
     set_seed(SEED)
 
     print("Loading data...")
-    raw_train = load_data(os.path.join(data_dir, 'train.csv'))
-    raw_test = load_data(os.path.join(data_dir, 'test.csv'))
+    raw_train = load_data(train_path)
+    raw_test = load_data(test_path)
 
     train = clean_data(raw_train, is_train=True)
     test = clean_data(raw_test, is_train=False)
@@ -83,12 +80,12 @@ def main():
     print("Creating Ensemble")
     print("="*50)
     weights = config['ensemble']['weights']
-    test_combined, predictions = ensemble_predictions(
+    _, predictions = ensemble_predictions(
         test_tfidf_matrix, test_electra_matrix, test_minilm_matrix,
         test_rag_matrix, weights, options
     )
 
-    submission = create_submission(test, predictions, os.path.join(output_dir, 'submission.csv'))
+    create_submission(test, predictions, os.path.join(output_dir, 'submission.csv'))
     print("\nDone!")
 
 

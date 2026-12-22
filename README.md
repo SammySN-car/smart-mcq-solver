@@ -56,6 +56,7 @@ MAP@3 measures the average precision of the top-3 predicted answers across all q
     |-- config.yaml
     |-- requirements.txt
     |-- main.py
+    |-- tests/
     |-- src/
         |-- utils.py
         |-- data.py
@@ -77,13 +78,34 @@ pip install -r requirements.txt
 ## Usage
 
 ```bash
-python main.py --data_dir ./data --output_dir ./output
+python main.py                       # paths and file names from config.yaml
+python main.py --data_dir ./data --output_dir ./output   # flags override the config
 ```
 
 ### Required Data Files
 
 - train.csv - Training data with columns: id, prompt, A, B, C, D, E, answer
 - test.csv - Test data with columns: id, prompt, A, B, C, D, E
+
+File names come from `data.train_file` / `data.test_file` and the folders from
+`paths` in `config.yaml`. `ensemble.weights` are listed in model order
+(MCQNet, ELECTRA, MiniLM, Qwen RAG).
+
+The RAG model scores each option by the log-likelihood of the option's tokens
+given the retrieved context and question; the context is truncated from the left
+so the option always fits in `model_4.max_length`. The LoRA adapters are attached
+but not trained, so scores come from the 4-bit base model.
+
+## Tests
+
+Offline tests on synthetic data (no model or dataset downloads):
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-ci.txt
+ruff check .
+pytest -q
+```
 
 ## Key Findings
 
