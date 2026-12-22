@@ -212,7 +212,7 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
 
     if has_peft and torch.cuda.is_available():
         try:
-            import bitsandbytes
+            import bitsandbytes  # noqa: F401 -- probe only; ImportError triggers the fp16 fallback below
             bnb_config = BitsAndBytesConfig(
                 load_in_4bit=True, bnb_4bit_quant_type="nf4",
                 bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True
