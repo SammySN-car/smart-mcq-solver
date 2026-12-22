@@ -11,6 +11,8 @@ def load_data(file_path):
 
 
 def clean_text_artifact(text, is_option=False, opt_letter=None):
+    if text is None or (isinstance(text, float) and np.isnan(text)):
+        return ""
     if not isinstance(text, str):
         text = str(text)
 
