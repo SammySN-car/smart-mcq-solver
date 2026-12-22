@@ -131,7 +131,6 @@ def train_electra(train, test, options, model_name, config, device, n_folds=5):
 
         for epoch in range(epochs):
             model_2.train()
-            train_loss = 0.0
             opt2.zero_grad()
 
             for step, batch in enumerate(train_loader):
@@ -147,8 +146,6 @@ def train_electra(train, test, options, model_name, config, device, n_folds=5):
                     opt2.step()
                     scheduler_2.step()
                     opt2.zero_grad()
-
-                train_loss += loss.item() * accumulation_steps
 
             model_2.eval()
             predictions = []

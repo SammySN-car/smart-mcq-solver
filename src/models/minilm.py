@@ -90,8 +90,6 @@ def train_minilm(train, test, options, model_name, config, device, n_folds=3):
 
         for epoch in range(epochs):
             model_3.train()
-            train_loss = 0.0
-
             for batch in train_loader:
                 input_ids, attention_mask, labels = batch
                 input_ids, attention_mask, labels = input_ids.to(device), attention_mask.to(device), labels.to(device)
@@ -102,8 +100,6 @@ def train_minilm(train, test, options, model_name, config, device, n_folds=3):
                 loss.backward()
                 opt3.step()
                 scheduler_3.step()
-
-                train_loss += loss.item()
 
             model_3.eval()
             predictions = []

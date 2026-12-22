@@ -1,9 +1,5 @@
 ﻿import os
 import argparse
-import yaml
-import numpy as np
-import pandas as pd
-import torch
 
 from src.utils import load_config, set_seed, get_device
 from src.data import load_data, clean_data
@@ -83,12 +79,12 @@ def main():
     print("Creating Ensemble")
     print("="*50)
     weights = config['ensemble']['weights']
-    test_combined, predictions = ensemble_predictions(
+    _, predictions = ensemble_predictions(
         test_tfidf_matrix, test_electra_matrix, test_minilm_matrix,
         test_rag_matrix, weights, options
     )
 
-    submission = create_submission(test, predictions, os.path.join(output_dir, 'submission.csv'))
+    create_submission(test, predictions, os.path.join(output_dir, 'submission.csv'))
     print("\nDone!")
 
 
