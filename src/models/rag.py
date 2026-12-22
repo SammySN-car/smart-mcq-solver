@@ -99,6 +99,9 @@ def load_wiki_articles(max_articles=50000):
 
 
 def chunk_text(text, chunk_size=200, chunk_overlap=40):
+    if chunk_size <= 0 or not 0 <= chunk_overlap < chunk_size:
+        raise ValueError(f"need chunk_size > 0 and 0 <= chunk_overlap < chunk_size, "
+                         f"got {chunk_size}/{chunk_overlap}")
     chunks = []
     words = text.split()
     start = 0
@@ -158,7 +161,8 @@ class WikiRAGIndex:
         query_dense = self.svd.transform(query_sparse)
         query_dense = sk_normalize(query_dense, norm='l2').astype(np.float32)
         distances, indices = self.index.search(query_dense, k)
-        return [self.chunks[idx] for idx in indices[0] if idx < len(self.chunks)]
+        # FAISS pads with -1 when fewer than k vectors exist; -1 must not index chunks[-1].
+        return [self.chunks[idx] for idx in indices[0] if 0 <= idx < len(self.chunks)]
 
 
 def build_local_prompt(context, main_q, option):
