@@ -8,7 +8,8 @@ from src.utils import set_seed, mapk, clear_vram
 
 
 class CustomDataset3(Dataset):
-    def __init__(self, df, model_name, options, is_test=False):
+    def __init__(self, df, model_name, options, is_test=False, max_length=128):
+        self.max_length = max_length
         self.df = df.reset_index(drop=True)
         self.options = options
         self.tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
@@ -24,7 +25,7 @@ class CustomDataset3(Dataset):
         for option in self.options:
             text = f"{row['prompt']} {row[option]}"
             encoding = self.tokenizer(
-                text, max_length=128, padding='max_length',
+                text, max_length=self.max_length, padding='max_length',
                 truncation=True, return_tensors='pt'
             )
             input_ids.append(encoding['input_ids'].squeeze(0))
@@ -58,6 +59,7 @@ def train_minilm(train, test, options, model_name, config, device, n_folds=3):
     seed = config.get('seed', 1)
     batch_size = config.get('batch_size', 8)
     epochs = config.get('epochs', 3)
+    max_length = config.get('max_length', 128)
 
     n_train = len(train)
     n_test = len(test)
@@ -70,16 +72,17 @@ def train_minilm(train, test, options, model_name, config, device, n_folds=3):
     for fold, (train_idx, val_idx) in enumerate(skf3.split(np.arange(n_train), train['answer'].values)):
         set_seed(seed + fold)
 
-        train_dataset = CustomDataset3(train.iloc[train_idx], model_name, options)
-        val_dataset = CustomDataset3(train.iloc[val_idx], model_name, options)
-        test_dataset = CustomDataset3(test, model_name, options, is_test=True)
+        train_dataset = CustomDataset3(train.iloc[train_idx], model_name, options, max_length=max_length)
+        val_dataset = CustomDataset3(train.iloc[val_idx], model_name, options, max_length=max_length)
+        test_dataset = CustomDataset3(test, model_name, options, is_test=True, max_length=max_length)
 
         train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
         val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
         test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
 
         model_3 = MiniLMModel(model_name).to(device)
-        opt3 = torch.optim.AdamW(model_3.parameters(), lr=2e-5, weight_decay=0.01)
+        opt3 = torch.optim.AdamW(model_3.parameters(), lr=config.get('learning_rate', 2e-5),
+                                 weight_decay=config.get('weight_decay', 0.01))
         criterion_3 = nn.CrossEntropyLoss()
 
         total_steps = len(train_loader) * epochs
