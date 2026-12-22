@@ -30,6 +30,16 @@ def find_wiki_files():
     return parquets, csvs, txts
 
 
+def _pick_text_column(df, candidates):
+    for candidate in candidates:
+        if candidate in df.columns:
+            return candidate
+    str_cols = [c for c in df.columns if df[c].dtype == 'object']
+    if str_cols:
+        return max(str_cols, key=lambda c: df[c].astype(str).str.len().mean())
+    return None
+
+
 def load_wiki_articles(max_articles=50000):
     articles = []
 
@@ -51,15 +61,7 @@ def load_wiki_articles(max_articles=50000):
         for pf in parquets:
             try:
                 df = pd.read_parquet(pf)
-                text_col = None
-                for candidate in ['text', 'content', 'article', 'body', 'document', 'passage']:
-                    if candidate in df.columns:
-                        text_col = candidate
-                        break
-                if text_col is None:
-                    str_cols = [c for c in df.columns if df[c].dtype == 'object']
-                    if str_cols:
-                        text_col = max(str_cols, key=lambda c: df[c].astype(str).str.len().mean())
+                text_col = _pick_text_column(df, ['text', 'content', 'article', 'body', 'document', 'passage'])
                 if text_col:
                     texts = df[text_col].dropna().astype(str).tolist()
                     articles.extend(texts)
@@ -74,15 +76,7 @@ def load_wiki_articles(max_articles=50000):
         for cf in csvs:
             try:
                 df = pd.read_csv(cf, nrows=max_articles)
-                text_col = None
-                for candidate in ['text', 'content', 'article', 'body', 'document']:
-                    if candidate in df.columns:
-                        text_col = candidate
-                        break
-                if text_col is None:
-                    str_cols = [c for c in df.columns if df[c].dtype == 'object']
-                    if str_cols:
-                        text_col = max(str_cols, key=lambda c: df[c].astype(str).str.len().mean())
+                text_col = _pick_text_column(df, ['text', 'content', 'article', 'body', 'document'])
                 if text_col:
                     texts = df[text_col].dropna().astype(str).tolist()
                     articles.extend(texts)
@@ -197,8 +191,7 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
             query = f"{prompt} {' '.join(option_texts)}"
             passages = wiki_rag_index.retrieve(query, top_k=top_k)
             return " ".join(passages)
-        else:
-            return f"{prompt} {' '.join(option_texts)}"
+        return f"{prompt} {' '.join(option_texts)}"
 
     del wiki_articles
     gc.collect()
