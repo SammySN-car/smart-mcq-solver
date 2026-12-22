@@ -147,7 +147,7 @@ def train_minilm(train, test, options, model_name, config, device, n_folds=3):
 
         print(f"Model 3 (MiniLM) Fold {fold+1}/{n_folds} Best MAP@3: {best_map3:.4f}")
 
-        clear_vram(['model_3', 'opt3', 'scheduler_3', 'train_dataset', 'val_dataset', 'test_dataset'])
+        clear_vram()
 
     return train_minilm_oof, test_minilm_matrix
 

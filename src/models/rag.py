@@ -270,7 +270,7 @@ def train_qwen_rag(train, test, options, model_name, model_config, rag_config, d
 
     print("QLoRA 7B Wikipedia RAG Scoring Complete!")
 
-    clear_vram(['q_model', 'q_tokenizer'])
+    clear_vram()
 
     if HAS_WIKI_RAG:
         del wiki_rag_index, wiki_chunks

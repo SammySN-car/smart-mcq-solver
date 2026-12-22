@@ -194,6 +194,6 @@ def train_electra(train, test, options, model_name, config, device, n_folds=5):
 
         print(f"Model 2 (ELECTRA) Fold {fold+1}/{n_folds} Best MAP@3: {best_map2:.4f}")
 
-        clear_vram(['model_2', 'opt2', 'scheduler_2', 'train_dataset', 'val_dataset', 'test_dataset'])
+        clear_vram()
 
     return train_electra_oof, test_electra_matrix

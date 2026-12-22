@@ -144,7 +144,7 @@ def train_mcqnet(train, test, options, config, device, data_dir, n_folds=5):
 
         print(f"Model 1 (TF-IDF MCQNet) Fold {fold+1}/{n_folds} Best MAP@3: {best_map3:.4f}")
 
-        clear_vram(['model_1', 'opt1', 'scheduler_1', 'train_dataset', 'val_dataset', 'test_dataset'])
+        clear_vram()
 
     return train_tfidf_oof, test_tfidf_matrix
 

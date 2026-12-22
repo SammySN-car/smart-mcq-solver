@@ -24,11 +24,7 @@ def get_device():
     return torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 
-def clear_vram(var_names=None):
-    if var_names:
-        for var_name in var_names:
-            if var_name in globals():
-                del globals()[var_name]
+def clear_vram():
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
